@@ -9,6 +9,7 @@ from rest_framework.permissions import IsAuthenticated,AllowAny, IsAdminUser
 
 class ContactSendView(APIView):
     permission_classes = [AllowAny]
+    serializer_class = ContactSerializer
 
     def post(self, request):
         serializer = ContactSerializer(data=request.data)
@@ -20,6 +21,7 @@ class ContactSendView(APIView):
 
 class ContactListView(APIView):
     permission_classes = [IsAdminUser]
+    serializer_class = ContactSerializer
 
     def get(self, request):
         contacts = Contact.objects.all().order_by('-id')
@@ -30,6 +32,7 @@ class ContactListView(APIView):
 
 class ContactReplyView(APIView):
     permission_classes = [IsAdminUser]
+    serializer_class = ContactSerializer
 
     def put(self, request, pk):
         try:
