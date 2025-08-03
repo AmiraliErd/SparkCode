@@ -78,22 +78,22 @@ WSGI_APPLICATION = 'core.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'sparkcode',
-        'USER': 'amirali_erd',
-        'PASSWORD': 'amir1234',
-        'HOST': 'localhost',
-        'PORT': '5432',
-    }
-}
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': 'sparkcode',
+#         'USER': 'amirali_erd',
+#         'PASSWORD': 'amir1234',
+#         'HOST': 'localhost',
+#         'PORT': '5432',
+#     }
+# }
 
 
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'sparkcode-db',
+        'NAME': 'postgres',
         'USER': 'root',
         'PASSWORD': 'd07znulYdz7Ld26VS83gZOZb',
         'HOST': 'sparkcode-db',
