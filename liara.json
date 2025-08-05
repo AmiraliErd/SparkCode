@@ -6,7 +6,7 @@
     },
     {
       "name": "media",
-      "mountTo": "media"
+      "mountTo": "/usr/src/app/media"
     }
   ],
   "app": "sparkcode-backend"
