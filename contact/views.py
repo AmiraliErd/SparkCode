@@ -10,7 +10,7 @@ from rest_framework.permissions import IsAuthenticated,AllowAny, IsAdminUser
 
 class ContactSendView(APIView):
     permission_classes = [AllowAny]
-    parser_classes = (MultiPartParser,)
+    # parser_classes = (MultiPartParser,)
     serializer_class = ContactSerializer
 
     def post(self, request):
