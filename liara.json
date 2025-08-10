@@ -1,12 +1,12 @@
 {
   "disk": [
     {
-      "name": "database",
-      "mountTo": "database"
+      "name": "static",
+      "mountTo": "static"
     },
     {
       "name": "media",
-      "mountTo": "/usr/src/app/media"
+      "mountTo": "media"
     }
   ],
   "app": "sparkcode-backend"
