@@ -1,3 +1,90 @@
 from django.shortcuts import render
+from jdatetime import timedelta
+from django.utils import timezone
+import datetime
+from rest_framework.views import APIView
+import random
+import string
+import re
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework import status
+from user.models import OTP, User
+from rest_framework.response import Response
+from rest_framework_simplejwt.tokens import RefreshToken
+        
 
-# Create your views here.
+class SendOTPView(APIView):
+    def generate_otp(self):
+        return ''.join(random.choices(string.digits, k=8))
+
+    def validate_phone_number(self, phone_number: str):
+        pattern = r"^0(9[0-9]{1}[0-9]{1})\d{7}$"
+        return bool(re.match(pattern, phone_number))
+
+    def post(self, request):
+        phone_number = request.data.get("phone_number")
+
+        if not phone_number:
+            return Response({"error": "شماره تلفن همراه را وارد کنید"}, status=status.HTTP_400_BAD_REQUEST)
+        if not self.validate_phone_number(phone_number):
+            return Response({"error": "شماره تلفن نامعتبر"}, status=status.HTTP_400_BAD_REQUEST)
+
+        otp_for = "login" if User.objects.filter(phone_number=phone_number).exists() else "register"
+        code = self.generate_otp()
+
+        try:
+            otp = OTP.objects.get(phone_number=phone_number, otp_for=otp_for)
+            num_try = ((timezone.now() - otp.otp_expire - datetime.timedelta(minutes=2)) / datetime.timedelta(minutes=20))
+            all_try = int(num_try) + otp.max_try if int(num_try) > 0 else otp.max_try
+            is_expired = timezone.now() > otp.otp_expire
+
+            if is_expired:  # اگر منقضی شده، آپدیت کن و max_try رو ریست کن
+                otp.otp_code = code
+                otp.max_try = 2
+                otp.otp_expire = timezone.now() + datetime.timedelta(minutes=2)
+                otp.save()
+            else:
+                if all_try <= 0:
+                    return Response({"error": "محدودیت درخواست لطفا 20 دقیقه دیگه امتحان کنید"}, status=status.HTTP_400_BAD_REQUEST)
+
+                otp.otp_code = code
+                otp.max_try = 2 if all_try >= 3 else all_try - 1
+                otp.otp_expire = timezone.now() + datetime.timedelta(minutes=2)
+                otp.save()
+
+        except OTP.DoesNotExist:
+            OTP.objects.create(
+                phone_number=phone_number,
+                otp_for=otp_for,
+                otp_code=code,
+                otp_expire=timezone.now() + datetime.timedelta(minutes=2),
+                max_try=2
+            )
+
+        # ارسال پیامک (برای تست کد در فرانت هم فرستاده می‌شود)
+        # data = {
+        #     'from': '50002710054854',
+        #     'to': phone_number,
+        #     'text': f'کدِ {"ورود" if otp_for == "login" else "ثبت‌نام"} شما به اسپارک کد \n {code}'
+        # }
+        # response = requests.post(
+        #     'https://console.melipayamak.com/api/send/simple/2d475adf0f3f4fa3bf59f1a99eed0712',
+        #     json=data
+        # )
+        # print(response)
+
+        # if response.json().get("status") == "ارسال موفق بود":
+        #     return Response({
+        #         "message": "با موفقیت ارسال شد",
+        #         "otp_code": code,  # برای تست
+        #         "otp_for": otp_for,
+        #         "code_expires_at": timezone.now() + datetime.timedelta(minutes=2)
+        #     }, status=status.HTTP_200_OK)
+        # else:
+        return Response({
+            "message": "ارسال کد با خطایی مواجه شد.",
+            "otp_code": code,
+            "otp_for": otp_for,
+            "code_expires_at": timezone.now() + datetime.timedelta(minutes=2)
+        }, status=status.HTTP_200_OK)

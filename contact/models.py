@@ -17,7 +17,7 @@ class Cooperation(models.Model):
     phone_number = models.CharField(max_length=11)
     description = models.TextField()
     website = models.URLField(null=True, blank=True)
-    file = models.FileField(upload_to='uploads/cooperations', null=True, blank=True)
+    file = models.FileField(upload_to='cooperations/', null=True, blank=True)
     answer = models.TextField(null=True, blank=True)
 
     def __str__(self):

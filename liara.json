@@ -1,8 +1,8 @@
 {
   "disk": [
     {
-      "name": "database",
-      "mountTo": "database"
+      "name": "static",
+      "mountTo": "static"
     },
     {
       "name": "media",
