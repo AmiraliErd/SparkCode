@@ -24,6 +24,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, Spec
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('contact/', include('contact.urls')),
+    path('users/', include('user.urls')),
 
 
     # drf_spectacular:
