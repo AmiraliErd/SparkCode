@@ -6,10 +6,12 @@ from rest_framework.views import APIView
 import random
 import string
 import re
+from django.db.models import Q
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
 from user.models import OTP, User
+from user.serializers import UserRegisterSerializer, PhoneLoginSerializer
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
         
@@ -87,4 +89,45 @@ class SendOTPView(APIView):
             "otp_code": code,
             "otp_for": otp_for,
             "code_expires_at": timezone.now() + datetime.timedelta(minutes=2)
+        }, status=status.HTTP_200_OK)
+    
+
+class UserRegisterView(APIView):
+    def post(self, request):
+        serializer = UserRegisterSerializer(data=request.data)
+        if serializer.is_valid():
+            tokens = serializer.save()
+            return Response(tokens, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+
+class PhoneLoginView(APIView):
+    def post(self, request):
+        serializer = PhoneLoginSerializer(data=request.data)
+        if serializer.is_valid():
+            data = serializer.validated_data
+            return Response(data["tokens"], status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+
+class PassLoginView(APIView):
+    def post(self, request):
+        username_email = request.data.get("username_email")
+        password = request.data.get("password")
+
+        if not username_email or not password:
+            return Response({"error": "نام کاربری/ایمیل و رمز عبور الزامی است."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            user = User.objects.get(Q(username=username_email) | Q(email=username_email))
+        except User.DoesNotExist:
+            return Response({"error": "کاربری با این مشخصات وجود ندارد."}, status=status.HTTP_404_NOT_FOUND)
+
+        if not user.check_password(password):
+            return Response({"error": "رمز عبور اشتباه است."}, status=status.HTTP_401_UNAUTHORIZED)
+
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            "access": str(refresh.access_token),
+            "refresh": str(refresh),
         }, status=status.HTTP_200_OK)
