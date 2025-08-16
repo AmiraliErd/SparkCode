@@ -44,78 +44,6 @@ class CourseListView(APIView):
         return paginator.get_paginated_response(serializer.data)
 
 
-# class CourseDetailView(APIView):
-#     def get(self, request, slug):
-#         course = get_object_or_404(Course.objects.prefetch_related(
-#             "features", "faqs", "reviews", "chapters__videos", "instructor__user"
-#         ), slug=slug)
-
-#         # بررسی ثبت‌نام
-#         user_enrolled = False
-#         if request.user.is_authenticated:
-#             user_enrolled = Enrollment.objects.filter(user=request.user, course=course).exists()
-
-#         # لیست ویدیوها
-#         chapter_videos = []
-#         videos_data = []
-#         video_counter = 0
-#         for chapter in course.chapters.all():
-#             chapter_videos = []
-#             for video in chapter.videos.all():
-#                 video_counter += 1
-#                 if not user_enrolled and video_counter > 5:
-#                     locked = True
-#                 else:
-#                     locked = False
-
-#                 chapter_videos.append({
-#                     "id": video.id,
-#                     "title": video.title,
-#                     "duration": video.duration,
-#                     "file": None if locked else request.build_absolute_uri(video.file.url),
-#                     "is_locked": locked
-#                 })
-
-#             videos_data.append({
-#                 "id": chapter.id,
-#                 "title": chapter.title,
-#                 "videos": chapter_videos
-#             })
-
-#         # دیتا بر اساس وضعیت ثبت‌نام
-#         course_data = {
-#             "id": course.id,
-#             "title": course.title,
-#             "thumbnail": request.build_absolute_uri(course.thumbnail.url),
-#             "level": course.level,
-#             "status": course.status,
-#             "instructor": [inst.user.full_name for inst in course.instructor.all()],
-#             "description": course.description,
-#             "short_description": course.short_description,
-#             "category": course.category.title if course.category else None,
-#             "features": [f.item for f in course.features.all()],
-#             "faqs": [{"question": f.question, "answer": f.answer} for f in course.faqs.all()],
-#             "reviews": [
-#                 {
-#                     "user": r.user.full_name,
-#                     "rating": r.rating,
-#                     "comment": r.comment,
-#                     "created_at": r.created_at
-#                 }
-#                 for r in course.reviews.all()
-#             ],
-#             "chapters": videos_data,
-#             "total_duration": course.total_duration,
-#             "average_rating": course.average_rating
-#         }
-
-#         if not user_enrolled:
-#             course_data["price"] = course.price
-#             course_data["discount_price"] = course.discount_price
-
-#         return Response(course_data, status=status.HTTP_200_OK)
-
-
 class CourseDetailView(APIView):
     def get(self, request, slug):
         course = get_object_or_404(
@@ -129,61 +57,11 @@ class CourseDetailView(APIView):
             slug=slug
         )
 
-        # بررسی ثبت‌نام کاربر
+        # بررسی ثبت‌ نام دوره
         user_enrolled = (
             request.user.is_authenticated and
             Enrollment.objects.filter(user=request.user, course=course).exists()
         )
 
-        # ساخت لیست ویدیوها بر اساس is_locked
-        chapters_data = []
-        for chapter in course.chapters.all():
-            videos_data = []
-            for video in chapter.videos.all():
-                locked = video.is_locked and not user_enrolled
-                videos_data.append({
-                    "id": video.id,
-                    "title": video.title,
-                    "duration": video.duration,
-                    "file": None if locked else request.build_absolute_uri(video.file.url),
-                    "is_locked": locked
-                })
-
-            chapters_data.append({
-                "id": chapter.id,
-                "title": chapter.title,
-                "videos": videos_data
-            })
-
-        course_data = {
-            "id": course.id,
-            "title": course.title,
-            "thumbnail": request.build_absolute_uri(course.thumbnail.url),
-            "level": course.level,
-            "status": course.status,
-            "instructor": [inst.user.full_name for inst in course.instructor.all()],
-            "description": course.description,
-            "short_description": course.short_description,
-            "category": course.category.title if course.category else None,
-            "features": [f.item for f in course.features.all()],
-            "faqs": [{"question": f.question, "answer": f.answer} for f in course.faqs.all()],
-            "reviews": [
-                {
-                    "user": r.user.full_name,
-                    "rating": r.rating,
-                    "comment": r.comment,
-                    "created_at": r.created_at
-                }
-                for r in course.reviews.all()
-            ],
-            "chapters": chapters_data,
-            "total_duration": course.total_duration,
-            "average_rating": course.average_rating
-        }
-
-        # فقط برای کاربرانی که ثبت‌نام نکرده‌اند
-        if not user_enrolled:
-            course_data["price"] = course.price
-            course_data["discount_price"] = course.discount_price
-
-        return Response(course_data, status=status.HTTP_200_OK)
+        serializer = CourseDetailSerializer(course, context={"request": request, "user_enrolled": user_enrolled})
+        return Response(serializer.data, status=status.HTTP_200_OK)
