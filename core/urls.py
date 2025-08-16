@@ -25,6 +25,8 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('contact/', include('contact.urls')),
     path('users/', include('user.urls')),
+    path('product/', include('product.urls')),
+
 
 
     # drf_spectacular:

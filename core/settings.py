@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'user.apps.UserConfig',
     'contact.apps.ContactConfig',
+    'product.apps.ProductConfig',
     'drf_spectacular',
 ]
 
