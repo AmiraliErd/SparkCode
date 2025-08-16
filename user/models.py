@@ -5,7 +5,7 @@ from .managers import UserManager
 
 
 class Role(models.Model):
-    name = models.CharField(max_length=32, null=False, blank=False, unique=True, choices=[('admin', 'admin'), ('user', 'user'), ('support', 'support')])
+    name = models.CharField(max_length=32, null=False, blank=False, unique=True, choices=[('admin', 'ادمین'), ('user', 'کاربر عادی'), ('instructors', 'مدرس'), ('support', 'پشتیبانی')])
 
     def __str__(self):
         return self.name
@@ -30,6 +30,19 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self):
         return f"{self.full_name} - {self.phone_number}"
+
+
+class Instructor(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    bio = models.TextField(blank=True, null=True)
+    avatar = models.ImageField(upload_to="instructors/", blank=True, null=True)
+
+    class Meta:
+        verbose_name = "مدرس"
+        verbose_name_plural = "مدرسین"
+
+    def __str__(self):
+        return self.user.full_name
 
 
 class OTP(models.Model):
