@@ -26,6 +26,7 @@ urlpatterns = [
     path('contact/', include('contact.urls')),
     path('users/', include('user.urls')),
     path('product/', include('product.urls')),
+    path('cart/', include('cart.urls')),
 
 
 
