@@ -87,44 +87,109 @@ class ApplyDiscountView(APIView):
         order = get_object_or_404(Order, id=order_id, is_paid=False, user=request.user)
         code_name = request.data.get("code")
 
-        discount_code = DiscountCode.objects.filter(
-            name=code_name,
-            is_active=True,
-            valid_from__lte=timezone.now(),
-            valid_to__gte=timezone.now(),
-            quantity__gt=0
-        ).exists()
-
-        if not discount_code:
-            return Response({"error": "کد تخفیف معتبر نیست"}, status=status.HTTP_400_BAD_REQUEST)
-
-        discount = get_object_or_404(
-            DiscountCode,
-            name=code_name,
-            is_active=True,
-            valid_from__lte=timezone.now(),
-            valid_to__gte=timezone.now(),
-            quantity__gt=0
-        )
-
-        total = order.calculate_total()
-
-        if discount.discount_type == "percent":
-            discount_amount = (total * discount.discount_value) / 100
+        if order.is_discounted:
+            return Response({"error": "تخفیف بر روی سبد خرید شما اعمال شده است"}, status=status.HTTP_400_BAD_REQUEST)
         else:
-            discount_amount = discount.discount_value
+            discount_code = DiscountCode.objects.filter(
+                name=code_name,
+                is_active=True,
+                valid_from__lte=timezone.now(),
+                valid_to__gte=timezone.now(),
+                quantity__gt=0
+            ).exists()
 
-        final_price = max(total - discount_amount, 0)
+            if not discount_code:
+                return Response({"error": "کد تخفیف معتبر نیست"}, status=status.HTTP_400_BAD_REQUEST)
 
-        discount.quantity -= 1
-        order.total_price = final_price
-        order.save()
-        discount.save()
+            discount = get_object_or_404(
+                DiscountCode,
+                name=code_name,
+                is_active=True,
+                valid_from__lte=timezone.now(),
+                valid_to__gte=timezone.now(),
+                quantity__gt=0
+            )
 
-        return Response({
-            "message": "کد تخفیف با موفقیت اعمال شد",
-            "price": total,
-            "discount_price": discount.discount_value,
-            "discount_type": discount.discount_type,
-            "final_price": final_price
-        }, status=status.HTTP_200_OK)
+            total = order.calculate_total()
+
+            if discount.discount_type == "percent":
+                discount_amount = (total * discount.discount_value) / 100
+            else:
+                discount_amount = discount.discount_value
+
+            final_price = max(total - discount_amount, 0)
+
+            discount.quantity -= 1
+            order.total_price = final_price
+            order.is_discounted = True
+            order.save()
+            discount.save()
+
+            return Response({
+                "message": "کد تخفیف با موفقیت اعمال شد",
+                "price": total,
+                "discount_price": discount.discount_value,
+                "discount_type": discount.discount_type,
+                "final_price": final_price
+            }, status=status.HTTP_200_OK)
+        
+
+class CancelDiscountView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, order_id):
+        order = get_object_or_404(Order, id=order_id, is_paid=False, user=request.user)
+        code_name = request.data.get("code")
+
+        if not order.is_discounted:
+            return Response({"error": "کد تخفیفی بر روی سبد خرید شما اعمال نشده است"}, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            discount_code = DiscountCode.objects.filter(
+                name=code_name,
+                is_active=True,
+                valid_from__lte=timezone.now(),
+                valid_to__gte=timezone.now(),
+                quantity__gt=0
+            ).exists()
+
+            if not discount_code:
+                return Response({"error": "کد تخفیف معتبر نیست"}, status=status.HTTP_400_BAD_REQUEST)
+
+            discount = get_object_or_404(
+                DiscountCode,
+                name=code_name,
+                is_active=True,
+                valid_from__lte=timezone.now(),
+                valid_to__gte=timezone.now(),
+                quantity__gt=0
+            )
+
+            total = float(order.total_price)
+            if discount.discount_type == "percent":
+                final_price = total / (1 - (discount.discount_value/100))
+            else:
+                final_price = total + discount.discount_value
+
+            discount.quantity += 1
+            order.total_price = final_price
+            order.is_discounted = False
+            order.save()
+            discount.save()
+
+            return Response({
+                "message": "کد تخفیف حذف شد",
+                "price": total,
+                "discount_price": discount.discount_value,
+                "discount_type": discount.discount_type,
+                "final_price": final_price
+            }, status=status.HTTP_200_OK)
+
+
+class CartDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, order_id):
+        order = get_object_or_404(Order, id=order_id, is_paid=False, user=request.user)
+        serializer = OrderSerializer(order)
+
+        return Response(serializer.data, status=status.HTTP_200_OK)

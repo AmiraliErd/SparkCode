@@ -6,6 +6,7 @@ from product.models import Course
 class Order(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='orders')
     total_price = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    is_discounted = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     is_paid = models.BooleanField(default=False)
 
