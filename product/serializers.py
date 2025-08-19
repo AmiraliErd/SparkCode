@@ -115,6 +115,7 @@ class CourseDetailSerializer(serializers.ModelSerializer):
             "short_description",
             "category",
             "features",
+            "prerequisite",
             "faqs",
             "reviews",
             "chapters",
