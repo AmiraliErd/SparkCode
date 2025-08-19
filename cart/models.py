@@ -27,6 +27,10 @@ class OrderItem(models.Model):
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='items')
     price = models.DecimalField(max_digits=12, decimal_places=0, default=0)
 
+    class Meta:
+        verbose_name = 'آیتم سفارش'
+        verbose_name_plural = 'آیتم های سفارش'
+
     def __str__(self):
         return f"{self.order.user.full_name} - {self.course.title}"
 
@@ -50,3 +54,16 @@ class DiscountCode(models.Model):
 
     def __str__(self):
         return self.name
+    
+
+class Payment(models.Model):
+    order = models.OneToOneField(Order, on_delete=models.CASCADE, related_name="payment")
+    track_id = models.CharField(max_length=50, blank=True, null=True)   # از زیبال
+    ref_number = models.CharField(max_length=50, blank=True, null=True) # بعد از وریفای
+    amount = models.PositiveIntegerField()  # مبلغ ریال
+    status = models.CharField(max_length=20, default="pending", choices=[
+        ('pending', 'در حال پرداخت'), ('success', 'پرداخت موفق'), ('failed', 'پرداخت ناموفق')])
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Payment {self.id} for Order {self.order.id} ({self.status})"
