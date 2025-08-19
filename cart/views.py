@@ -9,6 +9,7 @@ from .models import Order, OrderItem, Course, DiscountCode, Payment
 from .serializers import OrderSerializer
 from django.utils import timezone
 import requests
+from django.conf import settings
 import zibal.zibal as zibal
 
 
@@ -197,79 +198,74 @@ class CartDetailView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-ZIBAL_MERCHANT = "zibal"  # برای تست
-ZIBAL_CALLBACK = "http://127.0.0.1:8000/api/payment/callback/"
-class PaymentRequestAPIView(APIView):
+class PaymentRequestView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def post(self, request):
-        order = Order.objects.filter(user=request.user, is_paid=False).first()
-        if not order or not order.items.exists():
-            return Response({"error": "سبد خرید شما خالی است."}, status=400)
+    def post(self, request, order_id):
+        order = get_object_or_404(Order, id=order_id, user=request.user, is_paid=False)
 
-        amount = order.total_price * 10
-        payment = Payment.objects.create(order=order, amount=amount)
+        if order.items.count() == 0:
+            return Response({"error": "سبد خرید خالی است"}, status=status.HTTP_400_BAD_REQUEST)
 
-        payload = {
-            "merchant": ZIBAL_MERCHANT,
-            "callbackUrl": ZIBAL_CALLBACK,
-            "amount": amount,
-            "orderId": str(order.id),
-            "mobile": getattr(request.user, "phone", ""),
-            "description": f"پرداخت سفارش {order.id}",
-        }
-        response = requests.post("https://gateway.zibal.ir/v1/request", json=payload).json()
+        zb = zibal.zibal(settings.ZIBAL_MERCHANT_ID, settings.ZIBAL_CALLBACK_URL)
+        amount = int(order.total_price) * 10
 
-        if response["result"] != 100:
-            return Response({"detail": "خطا در ایجاد تراکنش", "error": response}, status=400)
+        request_to_zibal = zb.request(amount)
+        
+        if request_to_zibal['result'] != 100:  # یعنی موفق نبوده
+            return Response({"error": zb.request_result(request_to_zibal['result'])}, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            track_id = request_to_zibal['trackId']
 
-        payment.track_id = response["trackId"]
-        payment.save()
+            payment = Payment.objects.create(
+                order=order,
+                track_id=track_id,
+                amount=amount,
+                status="pending"
+            )
 
-        # لینک پرداخت زیبال
-        pay_url = f"https://gateway.zibal.ir/start/{response['trackId']}"
-
-        return Response({
-            "message": "تراکنش ساخته شد.",
-            "payment_url": pay_url,
-            "track_id": payment.track_id
-        }, status=200)
+            return Response({
+                "message": "درخواست پرداخت ایجاد شد",
+                "track_id": track_id,
+                "payment_url": f"https://gateway.zibal.ir/start/{track_id}/"
+            }, status=status.HTTP_201_CREATED)
     
 
-class PaymentCallbackAPIView(APIView):
+class PaymentVerifyView(APIView):
     permission_classes = [AllowAny]  # چون زیبال صدا میزنه
 
     def get(self, request):
         track_id = request.query_params.get("trackId")
         if not track_id:
-            return Response({"detail": "trackId یافت نشد."}, status=400)
+            return Response({"error": "trackId الزامی است"}, status=status.HTTP_400_BAD_REQUEST)
 
         payment = get_object_or_404(Payment, track_id=track_id)
-        verify_payload = {
-            "merchant": ZIBAL_MERCHANT,
-            "trackId": track_id
-        }
-        verify_response = requests.post("https://gateway.zibal.ir/v1/verify", json=verify_payload).json()
 
-        if verify_response["result"] == 100:  # موفق
+        zb = zibal.zibal(settings.ZIBAL_MERCHANT_ID, settings.ZIBAL_CALLBACK_URL)
+        verify_zibal = zb.verify(track_id)
+        verify_result = verify_zibal['result']
+        
+        if verify_result == 100:
             payment.status = "success"
-            payment.ref_number = verify_response.get("refNumber")
+            payment.ref_number = verify_zibal['refNumber']
             payment.save()
 
             order = payment.order
             order.is_paid = True
             order.save()
 
-            # ایجاد Enrollment برای همه‌ی آیتم‌ها
+            # ساخت Enrollment برای هر course
             for item in order.items.all():
                 Enrollment.objects.get_or_create(user=order.user, course=item.course)
 
-            return Response({"message": "پرداخت موفقیت‌آمیز بود."}, status=200)
+            return Response({
+                "message": "پرداخت با موفقیت انجام شد",
+                "ref_number": payment.ref_number,
+                "amount": payment.amount
+            }, status=status.HTTP_200_OK)
 
-        else:  # ناموفق
+        else:
             payment.status = "failed"
             payment.save()
-            return Response({
-                "message": "پرداخت ناموفق بود.",
-                "zibal_result": verify_response["result"]
-            }, status=400)
+            return Response({"error": zb.verify_result(verify_result)}, status=status.HTTP_400_BAD_REQUEST)
+        

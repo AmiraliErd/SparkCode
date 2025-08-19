@@ -228,3 +228,7 @@ LOGGING = {
         'level': 'INFO',
     },
 }
+
+
+ZIBAL_MERCHANT_ID = "zibal"
+ZIBAL_CALLBACK_URL = "http://127.0.0.1:8000/api/payment/verify/"
