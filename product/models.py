@@ -45,7 +45,7 @@ class Course(models.Model):
     level = models.CharField(max_length=20, choices=Level.choices, default=Level.BEGINNER)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ONGOING)
     instructor = models.ManyToManyField(Instructor, related_name="courses")
-    Prerequisite = models.TextField()
+    prerequisite = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
 
     # def save(self, force_insert=False, force_update=False, using=None, update_fields=None):
