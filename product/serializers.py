@@ -106,6 +106,7 @@ class CourseDetailSerializer(serializers.ModelSerializer):
         model = Course
         fields = [
             "id",
+            "slug",
             "title",
             "thumbnail",
             "level",
