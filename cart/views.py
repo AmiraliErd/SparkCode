@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404
 from django.db import transaction
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from product.models import Enrollment
-from .models import Order, OrderItem, Course, DiscountCode, Payment
+from .models import Order, OrderItem, Course, DiscountCode,DiscountUsage, Payment
 from .serializers import OrderSerializer
 from django.utils import timezone
 import requests
@@ -91,49 +91,54 @@ class ApplyDiscountView(APIView):
 
         if order.is_discounted:
             return Response({"error": "تخفیف بر روی سبد خرید شما اعمال شده است"}, status=status.HTTP_400_BAD_REQUEST)
+
+        discount = DiscountCode.objects.filter(
+            name=code_name,
+            is_active=True,
+            valid_from__lte=timezone.now(),
+            valid_to__gte=timezone.now(),
+            quantity__gt=0
+        ).first()
+
+        if not discount:
+            return Response({"error": "کد تخفیف معتبر نیست"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # بررسی اینکه این کاربر در سفارش‌های پرداخت‌شده قبلی، از این کد استفاده کرده یا نه
+        if DiscountUsage.objects.filter(
+            discount=discount,
+            order__user=request.user,
+            order__is_paid=True
+        ).exists():
+            return Response({"error": "شما قبلاً از این کد تخفیف در یک خرید موفق استفاده کرده‌اید"},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        total = order.calculate_total()
+
+        if discount.discount_type == "percent":
+            discount_amount = (total * discount.discount_value) / 100
         else:
-            discount_code = DiscountCode.objects.filter(
-                name=code_name,
-                is_active=True,
-                valid_from__lte=timezone.now(),
-                valid_to__gte=timezone.now(),
-                quantity__gt=0
-            ).exists()
+            discount_amount = discount.discount_value
 
-            if not discount_code:
-                return Response({"error": "کد تخفیف معتبر نیست"}, status=status.HTTP_400_BAD_REQUEST)
+        final_price = max(total - discount_amount, 0)
 
-            discount = get_object_or_404(
-                DiscountCode,
-                name=code_name,
-                is_active=True,
-                valid_from__lte=timezone.now(),
-                valid_to__gte=timezone.now(),
-                quantity__gt=0
-            )
+        
+        discount.quantity -= 1
+        discount.save()
 
-            total = order.calculate_total()
+        DiscountUsage.objects.create(order=order, discount=discount)
 
-            if discount.discount_type == "percent":
-                discount_amount = (total * discount.discount_value) / 100
-            else:
-                discount_amount = discount.discount_value
+        # بروزرسانی سفارش
+        order.total_price = final_price
+        order.is_discounted = True
+        order.save()
 
-            final_price = max(total - discount_amount, 0)
-
-            discount.quantity -= 1
-            order.total_price = final_price
-            order.is_discounted = True
-            order.save()
-            discount.save()
-
-            return Response({
-                "message": "کد تخفیف با موفقیت اعمال شد",
-                "price": total,
-                "discount_price": discount.discount_value,
-                "discount_type": discount.discount_type,
-                "final_price": final_price
-            }, status=status.HTTP_200_OK)
+        return Response({
+            "message": "کد تخفیف با موفقیت اعمال شد",
+            "price": total,
+            "discount_price": discount.discount_value,
+            "discount_type": discount.discount_type,
+            "final_price": final_price
+        }, status=status.HTTP_200_OK)
         
 
 class CancelDiscountView(APIView):
@@ -172,9 +177,13 @@ class CancelDiscountView(APIView):
             else:
                 final_price = total + discount.discount_value
 
+            usage = DiscountUsage.objects.get(order=order, discount=discount)
+            usage.delete()
+
             discount.quantity += 1
             order.total_price = final_price
             order.is_discounted = False
+            usage.save()
             order.save()
             discount.save()
 
@@ -273,16 +282,3 @@ class PaymentCallbackAPIView(APIView):
                 "message": "پرداخت ناموفق بود.",
                 "zibal_result": verify_response["result"]
             }, status=400)
-
-
-
-# class MyCartView(APIView):
-#     permission_classes = [IsAuthenticated]
-    
-#     def get(self, request):
-#         user = request.user
-        
-#         user_order = Order.objects.filter(user=user, is_paid=False).order_by('')        
-        
-#         ser = OrderSerializer(user_order,many=False)
-#         return Response(ser.data, status=status.HTTP_200_OK)

@@ -54,8 +54,21 @@ class DiscountCode(models.Model):
 
     def __str__(self):
         return self.name
-    
 
+
+class DiscountUsage(models.Model):
+    order = models.OneToOneField(Order, on_delete=models.CASCADE, related_name="discount_usage")
+    discount = models.ForeignKey(DiscountCode, on_delete=models.CASCADE, related_name="usages")
+    used_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "استفاده از کد تخفیف"
+        verbose_name_plural = "سوابق استفاده از کد تخفیف"
+
+    def __str__(self):
+        return f"Order {self.order.id} - {self.discount.name}"
+
+    
 class Payment(models.Model):
     order = models.OneToOneField(Order, on_delete=models.CASCADE, related_name="payment")
     track_id = models.CharField(max_length=50, blank=True, null=True)   # از زیبال
