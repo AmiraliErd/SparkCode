@@ -191,8 +191,8 @@ class CartDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        user_order = Order.objects.filter(user=request.user, is_paid=False)
-        serializer = OrderSerializer(user_order, many=False)
+        user_order = Order.objects.filter(user=request.user, is_paid=False).first()
+        serializer = OrderSerializer(user_order)
 
         return Response(serializer.data, status=status.HTTP_200_OK)
 
