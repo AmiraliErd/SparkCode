@@ -1,14 +1,13 @@
 from django.urls import path
-from .views import OrderAddItemView, OrderRemoveItemView, ApplyDiscountView, CartDetailView, CancelDiscountView, MyCartView
+from .views import OrderAddItemView, OrderRemoveItemView, ApplyDiscountView, CartDetailView, CancelDiscountView
      
 
 app_name = 'cart'
 urlpatterns = [
-    path("orders/cart-detail/<int:order_id>/", CartDetailView.as_view()),
+    path("orders/cart-detail/", CartDetailView.as_view()),
     path("orders/add-item/", OrderAddItemView.as_view()),
     path("orders/remove-item/<int:item_id>/", OrderRemoveItemView.as_view()),
     path("orders/apply-discount/<int:order_id>/", ApplyDiscountView.as_view()),
     path("orders/cancel-discount/<int:order_id>/", CancelDiscountView.as_view()),
-    
-        path("orders/my-cart", MyCartView.as_view()),
+    # path("orders/my-cart", MyCartView.as_view()),
 ]

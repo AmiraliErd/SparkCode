@@ -190,9 +190,9 @@ class CancelDiscountView(APIView):
 class CartDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def get(self, request, order_id):
-        order = get_object_or_404(Order, id=order_id, is_paid=False, user=request.user)
-        serializer = OrderSerializer(order)
+    def get(self, request):
+        user_order = Order.objects.filter(user=request.user, is_paid=False)
+        serializer = OrderSerializer(user_order, many=False)
 
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -276,13 +276,13 @@ class PaymentCallbackAPIView(APIView):
 
 
 
-class MyCartView(APIView):
-    permission_classes = [IsAuthenticated]
+# class MyCartView(APIView):
+#     permission_classes = [IsAuthenticated]
     
-    def get(self, request):
-        user = request.user
+#     def get(self, request):
+#         user = request.user
         
-        user_order = Order.objects.filter(user=user, is_paid=False)              
+#         user_order = Order.objects.filter(user=user, is_paid=False).order_by('')        
         
-        ser = OrderSerializer(user_order,many=False)
-        return Response(ser.data, status=status.HTTP_200_OK)
+#         ser = OrderSerializer(user_order,many=False)
+#         return Response(ser.data, status=status.HTTP_200_OK)
