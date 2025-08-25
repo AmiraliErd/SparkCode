@@ -273,3 +273,16 @@ class PaymentCallbackAPIView(APIView):
                 "message": "پرداخت ناموفق بود.",
                 "zibal_result": verify_response["result"]
             }, status=400)
+
+
+
+class MyCartView(APIView):
+    permission_classes = [IsAuthenticated]
+    
+    def get(self, request):
+        user = request.user
+        
+        user_order = Order.objects.filter(user=user, is_paid=False)              
+        
+        ser = OrderSerializer(user_order,many=False)
+        return Response(ser.data, status=status.HTTP_200_OK)
