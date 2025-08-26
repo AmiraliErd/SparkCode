@@ -146,54 +146,28 @@ class CancelDiscountView(APIView):
 
     def post(self, request, order_id):
         order = get_object_or_404(Order, id=order_id, is_paid=False, user=request.user)
-        code_name = request.data.get("code")
 
         if not order.is_discounted:
             return Response({"error": "کد تخفیفی بر روی سبد خرید شما اعمال نشده است"}, status=status.HTTP_400_BAD_REQUEST)
-        else:
-            discount_code = DiscountCode.objects.filter(
-                name=code_name,
-                is_active=True,
-                valid_from__lte=timezone.now(),
-                valid_to__gte=timezone.now(),
-                quantity__gt=0
-            ).exists()
 
-            if not discount_code:
-                return Response({"error": "کد تخفیف معتبر نیست"}, status=status.HTTP_400_BAD_REQUEST)
+        usage = DiscountUsage.objects.filter(order=order).first()
+        if not usage:
+            return Response({"error": "کد تخفیفی روی سبد شما اعمال نشده"}, status=status.HTTP_400_BAD_REQUEST)
 
-            discount = get_object_or_404(
-                DiscountCode,
-                name=code_name,
-                is_active=True,
-                valid_from__lte=timezone.now(),
-                valid_to__gte=timezone.now(),
-                quantity__gt=0
-            )
+        total = order.calculate_total()
+        order.total_price = total
+        order.is_discounted = False
+        order.save()
 
-            total = float(order.total_price)
-            if discount.discount_type == "percent":
-                final_price = total / (1 - (discount.discount_value/100))
-            else:
-                final_price = total + discount.discount_value
+        usage.discount.quantity += 1
+        usage.discount.save()
+        usage.delete()
 
-            usage = DiscountUsage.objects.get(order=order, discount=discount)
-            usage.delete()
+        return Response({
+            "message": "کد تخفیف حذف شد",
+            "price": total
+        }, status=status.HTTP_200_OK)
 
-            discount.quantity += 1
-            order.total_price = final_price
-            order.is_discounted = False
-            usage.save()
-            order.save()
-            discount.save()
-
-            return Response({
-                "message": "کد تخفیف حذف شد",
-                "price": total,
-                "discount_price": discount.discount_value,
-                "discount_type": discount.discount_type,
-                "final_price": final_price
-            }, status=status.HTTP_200_OK)
 
 
 class CartDetailView(APIView):
